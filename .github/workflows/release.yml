@@ -1,13 +1,19 @@
 name: Publish release
 
-# Run by hand (Actions > Publish release > Run workflow). It tags the current main, takes the release notes
-# from the version's section of the README changelog and attaches the tool's files.
+# Runs when a tag such as v1.1.1 is pushed, or by hand (Actions > Publish release > Run workflow, which tags
+# the current main). It takes the release notes from the version's section of the README changelog and
+# attaches the tool's files.
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       version:
         description: 'Version to publish, e.g. 1.1.1 (must match $script:ToolVersion and a README changelog entry)'
         required: true
+
+env:
+  VERSION: ${{ inputs.version || github.ref_name }}
 
 permissions:
   contents: write
@@ -19,10 +25,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Check version and build release notes
-        env:
-          VERSION: ${{ inputs.version }}
         run: |
           set -eu
+          VERSION="${VERSION#v}"; echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
           if ! grep -q "^\$script:ToolVersion = '${VERSION}'" Win10SecurityPack.ps1; then
             echo "Win10SecurityPack.ps1 is not version ${VERSION}." >&2; exit 1
           fi
@@ -39,7 +44,6 @@ jobs:
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
         run: |
           gh release create "v${VERSION}" Win10SecurityPack.ps1 Run-Win10SecurityPack.cmd \
             --target "${GITHUB_SHA}" --title "Windows 10 Security Pack ${VERSION}" --notes-file notes.md
