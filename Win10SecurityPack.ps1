@@ -58,7 +58,7 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
-$script:ToolVersion = '1.1.0'
+$script:ToolVersion = '1.1.1'
 
 # ===========================================================================================
 #  Task catalogue (data only - the implementation is in the Task-<Id> functions below)
@@ -214,7 +214,7 @@ If that fails, install "App Installer" from the Microsoft Store manually.
     },
     [pscustomobject]@{
         Id = '0patch'; Group = '3. Free third-party tools'; Name = '0patch Agent - security micropatches for Windows 10 after end of support'
-        Recommended = $true; Hidden = $false
+        Recommended = $false; Hidden = $false
         Description = @'
 0patch (ACROS Security) delivers tiny in-memory "micropatches" for vulnerabilities in Windows 10 22H2
 after Microsoft's support ended - promised until at least October 2030. The agent is downloaded from
@@ -225,6 +225,8 @@ You need a 0patch account (https://0patch.com) and must sign in once via the 0pa
   - PRO plan (about 25 EUR per PC per year): ALL patches, including the full Windows 10 post-end-of-support
     stream. This is the paid part - the agent itself and the FREE plan cost nothing.
 Micropatches apply to the final official Windows 10 binaries, so install all Windows Updates first.
+
+Off by default because it needs an account - tick it if you are willing to create one.
 '@
     },
     [pscustomobject]@{

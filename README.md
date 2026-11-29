@@ -94,7 +94,7 @@ Default = ticked when the window opens. Everything is explained again inside the
 | Task | Default | What it does |
 |---|---|---|
 | **winget** | on | Skips if present. Otherwise bootstraps Windows Package Manager with Microsoft's `Microsoft.WinGet.Client` module (`Repair-WinGetPackageManager`). Needs 1809+. On failure it opens the Store page for *App Installer*. |
-| **0patch Agent** | on | Downloads `https://dist.0patch.com/download/latestagent` (official), verifies the ACROS Authenticode signature, installs silently, and opens the 0patch Console at the end so you can sign in. **FREE plan = selected 0-day patches only; PRO (about 25 EUR/PC/year) = the full Windows 10 post-EOS patch stream, promised until at least October 2030.** The agent and the FREE account cost nothing; the comprehensive patches do not. ([0patch pricing](https://0patch.com/pricing.html), [0patch Win10](https://0patch.com/Win10.html)) |
+| **0patch Agent** | off | Off by default because it needs a 0patch account. Downloads `https://dist.0patch.com/download/latestagent` (official), verifies the ACROS Authenticode signature, installs silently, and opens the 0patch Console at the end so you can sign in. **FREE plan = selected 0-day patches only; PRO (about 25 EUR/PC/year) = the full Windows 10 post-EOS patch stream, promised until at least October 2030.** The agent and the FREE account cost nothing; the comprehensive patches do not. ([0patch pricing](https://0patch.com/pricing.html), [0patch Win10](https://0patch.com/Win10.html)) |
 | **Malwarebytes Free** | on | `winget install Malwarebytes.Malwarebytes`, or the official `MBSetup.exe` (`/VERYSILENT /NORESTART`, signature-checked) as fallback. 14-day Premium trial, then Free on-demand scanner. |
 | **Sysinternals Autoruns + Process Explorer** | on | Official zips from `download.sysinternals.com`, extracted to `C:\Program Files\Sysinternals\`, executables signature-checked (Microsoft), EULA pre-accepted, Start-menu shortcuts under *Sysinternals*. |
 | **Mozilla Firefox** | off | `winget install Mozilla.Firefox`, or the official installer for your UI language (signature-checked, `/S`). Mozilla supports Firefox on Windows 10 for the foreseeable future; Edge is supported until at least Oct 2028. |
@@ -123,7 +123,7 @@ Default = ticked when the window opens. Everything is explained again inside the
 
 1. **Enrol in free ESU** if the status tab says you are eligible (see top of this file).
 2. **Turn on Tamper Protection**: Windows Security > Virus & threat protection > Manage settings.
-3. **Sign in to 0patch** in the 0patch Console (tray icon). Decide whether PRO is worth ~25 EUR/year to you;
+3. **If you installed 0patch, sign in** in the 0patch Console (tray icon). Decide whether PRO is worth ~25 EUR/year to you;
    it is currently the only source of OS-level patches besides ESU.
 4. **Use a standard (non-administrator) account for daily work.** Most malware on a home PC runs with the
    rights of the signed-in user; UAC prompts for a separate admin password stop a lot of it.
@@ -174,6 +174,11 @@ Default = ticked when the window opens. Everything is explained again inside the
   (which removes those policy values), enrol, then run the hardening again.
 
 ## Changelog
+
+**1.1.1** - tasks that need an account are no longer ticked by default:
+
+* **0patch Agent** is now off by default (also for *Select recommended*), because it only works after you
+  create a 0patch account and sign in. Tick it if you want it. No other task needs an account.
 
 **1.1.0** - safer backups and revert, honest results:
 
