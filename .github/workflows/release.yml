@@ -1,0 +1,45 @@
+name: Publish release
+
+# Run by hand (Actions > Publish release > Run workflow). It tags the current main, takes the release notes
+# from the version's section of the README changelog and attaches the tool's files.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish, e.g. 1.1.1 (must match $script:ToolVersion and a README changelog entry)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check version and build release notes
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -eu
+          if ! grep -q "^\$script:ToolVersion = '${VERSION}'" Win10SecurityPack.ps1; then
+            echo "Win10SecurityPack.ps1 is not version ${VERSION}." >&2; exit 1
+          fi
+          # From the "**<version>**" changelog line up to the next "**x.y.z**" line or heading.
+          tr -d '\r' < README.md | awk -v v="**${VERSION}**" '
+            index($0, v) == 1 { on = 1; print; next }
+            on && (/^\*\*[0-9]+\.[0-9]+\.[0-9]+\*\*/ || /^#/) { exit }
+            on { print }' > notes.md
+          if [ ! -s notes.md ]; then
+            echo "README.md has no changelog entry for ${VERSION}." >&2; exit 1
+          fi
+          cat notes.md
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gh release create "v${VERSION}" Win10SecurityPack.ps1 Run-Win10SecurityPack.cmd \
+            --target "${GITHUB_SHA}" --title "Windows 10 Security Pack ${VERSION}" --notes-file notes.md
