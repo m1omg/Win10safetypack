@@ -3,7 +3,8 @@ name: Publish release
 # Publishes a GitHub release automatically whenever main contains a version ($script:ToolVersion in
 # Win10SecurityPack.ps1) that has no release yet. It also runs when a tag such as v1.1.1 is pushed, or by hand
 # (Actions > Publish release > Run workflow). The release notes are that version's section of the README
-# changelog; the tool's files are attached.
+# changelog; the tool is attached as one zip, Win10SecurityPack-<version>.zip. A release that exists but has no
+# zip yet (made before the zip was introduced) gets it, replacing the loose files attached to it.
 on:
   push:
     branches: [main]
@@ -40,10 +41,20 @@ jobs:
           if [ -z "${VERSION}" ] || [ "${VERSION}" != "${SCRIPT_VERSION}" ]; then
             echo "Win10SecurityPack.ps1 is version '${SCRIPT_VERSION}', not '${VERSION}'." >&2; exit 1
           fi
+          ZIP="Win10SecurityPack-${VERSION}.zip"
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "ZIP=${ZIP}" >> "$GITHUB_ENV"
           if gh release view "v${VERSION}" > /dev/null 2>&1; then
-            echo "Release v${VERSION} already exists - nothing to do."
-            echo "SKIP=1" >> "$GITHUB_ENV"; exit 0
+            if gh release view "v${VERSION}" --json assets --jq '.assets[].name' | grep -qxF "${ZIP}"; then
+              echo "Release v${VERSION} already exists with ${ZIP} - nothing to do."
+              echo "MODE=skip" >> "$GITHUB_ENV"
+            else
+              echo "Release v${VERSION} exists without ${ZIP} - adding it."
+              echo "MODE=addzip" >> "$GITHUB_ENV"
+            fi
+            exit 0
           fi
+          echo "MODE=create" >> "$GITHUB_ENV"
           # From the "**<version>**" changelog line up to the next "**x.y.z**" line or heading.
           tr -d '\r' < README.md | awk -v v="**${VERSION}**" '
             index($0, v) == 1 { on = 1; print; next }
@@ -53,12 +64,36 @@ jobs:
             echo "README.md has no changelog entry for ${VERSION}." >&2; exit 1
           fi
           cat notes.md
-          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+
+      - name: Build the zip
+        if: env.MODE != 'skip'
+        run: |
+          set -eu
+          # Everything in one folder, so "Extract All" gives a folder that is ready to run.
+          # .gitattributes checks the .ps1/.cmd files out with CRLF line endings, as Windows needs.
+          DIR="Win10SecurityPack-${VERSION}"
+          mkdir "${DIR}"
+          cp Win10SecurityPack.ps1 Run-Win10SecurityPack.cmd README.md LICENSE "${DIR}/"
+          zip -r -X "${ZIP}" "${DIR}"
+          unzip -l "${ZIP}"
 
       - name: Create the release
-        if: env.SKIP != '1'
+        if: env.MODE == 'create'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v${VERSION}" Win10SecurityPack.ps1 Run-Win10SecurityPack.cmd \
+          gh release create "v${VERSION}" "${ZIP}" \
             --target "${GITHUB_SHA}" --title "Windows 10 Security Pack ${VERSION}" --notes-file notes.md
+
+      - name: Add the zip to the existing release
+        if: env.MODE == 'addzip'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh release upload "v${VERSION}" "${ZIP}"
+          for f in Win10SecurityPack.ps1 Run-Win10SecurityPack.cmd; do
+            if gh release view "v${VERSION}" --json assets --jq '.assets[].name' | grep -qxF "$f"; then
+              gh release delete-asset "v${VERSION}" "$f" --yes
+            fi
+          done

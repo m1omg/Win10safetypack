@@ -41,7 +41,8 @@ or could change is renamed to `*.untrusted_<date>` and never used.
 
 ## How to run it
 
-1. Get the files onto the Windows 10 PC: on GitHub click **Code > Download ZIP**, then extract the ZIP
+1. Get the files onto the Windows 10 PC: download `Win10SecurityPack-<version>.zip` from the
+   [latest release](https://github.com/m1omg/Win10safetypack/releases/latest), then extract it
    (right-click > *Extract All...*). A USB stick or network share works just as well.
 2. Double-click **`Run-Win10SecurityPack.cmd`** and accept the UAC prompt.
    *If SmartScreen complains about an unknown publisher, choose "More info" > "Run anyway" - the script is plain text, you can read it.*
