@@ -58,7 +58,7 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
-$script:ToolVersion = '1.1.1'
+$script:ToolVersion = '1.1.2'
 
 # ===========================================================================================
 #  Task catalogue (data only - the implementation is in the Task-<Id> functions below)
@@ -147,20 +147,36 @@ Only very old devices (e.g. a NAS or printer from before 2010) still need SMBv1 
 '@
     },
     [pscustomobject]@{
-        Id = 'harden'; Group = '2. Windows built-in protection'; Name = 'Safe defaults: AutoRun off, show extensions, UAC max, SmartScreen block, credential protection'
+        Id = 'harden'; Group = '2. Windows built-in protection'; Name = 'Safe defaults: AutoRun off, show extensions, UAC max, SmartScreen on, credential protection'
         Recommended = $true; Hidden = $false
         Description = @'
 Registry changes (the previous values are backed up for "Revert hardening"):
   - disables AutoRun/AutoPlay for all drive types (USB-borne malware),
   - shows file extensions in Explorer (so "invoice.pdf.exe" is visible),
   - sets UAC to always prompt on the secure desktop and keeps installer detection on,
-  - sets SmartScreen for apps and files to "Block" and enables SmartScreen + PUA blocking in Edge,
+  - turns SmartScreen for apps and files on at "Warn" (unknown programs show a warning, and you can still
+    choose "More info" > "Run anyway") and enables SmartScreen + PUA blocking in Edge,
   - prevents WDigest from caching clear-text passwords, restricts anonymous SAM enumeration,
   - enables LSA Protection (RunAsPPL), which shields the logon process from credential-dumping tools.
 Explorer changes show after the next sign-in; LSA Protection needs a restart.
 Note: on a PC with UEFI Secure Boot, Windows may also store the LSA Protection setting in the firmware;
 "Revert hardening" restores the registry value, but LSA Protection can then stay on until it is cleared
 with Microsoft's "LSA Protected Process Opt-out" tool.
+'@
+    },
+    [pscustomobject]@{
+        Id = 'ssblock'; Group = '2. Windows built-in protection'; Name = 'Strict SmartScreen: block unknown programs with no "Run anyway"'
+        Recommended = $false; Hidden = $false
+        Description = @'
+Sets SmartScreen for apps and files to "Block" (Windows calls it "Warn and prevent bypass"). A downloaded
+program that SmartScreen does not know - unsigned or rarely downloaded, which includes many legitimate
+open-source tools - is then refused with only a "Don't run" button. There is no "Run anyway".
+
+To run such a program after all, right-click the file > Properties > General > tick "Unblock" (only for
+files from a source you trust), or run "Revert hardening".
+
+Off by default because it locks people out of programs they used before. Safe defaults sets "Warn", which
+keeps the warning but lets you decide. If both tasks are ticked, this one wins.
 '@
     },
     [pscustomobject]@{
@@ -1038,11 +1054,16 @@ function Get-SystemStatus {
     # SmartScreen
     $ssPol = Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -ErrorAction SilentlyContinue
     $ssExp = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer' -ErrorAction SilentlyContinue
-    $ssText = if ($ssPol.EnableSmartScreen -eq 1) { 'policy: ' + $ssPol.ShellSmartScreenLevel }
+    $ssText = if ($ssPol.EnableSmartScreen -eq 1) {
+                  switch ($ssPol.ShellSmartScreenLevel) {
+                      'Block' { 'policy: Block (unknown programs refused, no "Run anyway")' }
+                      'Warn'  { 'policy: Warn ("Run anyway" allowed)' }
+                      default { 'policy: ' + $ssPol.ShellSmartScreenLevel }
+                  } }
               elseif ($ssPol.EnableSmartScreen -eq 0) { 'DISABLED by policy' }
               elseif ($ssExp.SmartScreenEnabled -eq 'Off') { 'OFF' }
               else { 'on (default: warn)' }
-    Add-StatusItem 'SmartScreen for apps & files' $ssText $(if ($ssText -match 'DISABLED|OFF') { 'bad' } elseif ($ssText -match 'Block') { 'ok' } else { 'info' })
+    Add-StatusItem 'SmartScreen for apps & files' $ssText $(if ($ssText -match 'DISABLED|OFF') { 'bad' } elseif ($ssText -match '^policy: (Block|Warn)') { 'ok' } else { 'info' })
 
     # LSA protection
     $lsa = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -ErrorAction SilentlyContinue
@@ -1537,7 +1558,9 @@ function Task-harden {
 
     Write-Log '  SmartScreen ...'
     Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'EnableSmartScreen' 1
-    Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'ShellSmartScreenLevel' 'Block' -Type String
+    # "Warn", not "Block": Block removes "Run anyway" and locks people out of unsigned programs they trust
+    # (the opt-in task "ssblock" sets Block).
+    Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'ShellSmartScreenLevel' 'Warn' -Type String
     Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'SmartScreenEnabled' 1
     Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'SmartScreenPuaEnabled' 1
 
@@ -1549,6 +1572,13 @@ function Task-harden {
     $sync.NeedReboot = $true
 
     Write-Log 'Safe defaults applied (Explorer changes appear after sign-out; LSA protection after a restart).' Success
+}
+
+function Task-ssblock {
+    Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'EnableSmartScreen' 1
+    Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'ShellSmartScreenLevel' 'Block' -Type String
+    Add-Advice 'Strict SmartScreen is on: unknown programs cannot be started with "Run anyway". To allow one you trust: right-click it > Properties > tick "Unblock".'
+    Write-Log 'SmartScreen now blocks unknown programs without a "Run anyway" option.' Success
 }
 
 function Get-RdpRuleGroup { '@FirewallAPI.dll,-28752' }   # the "Remote Desktop" firewall rule group, in any language
