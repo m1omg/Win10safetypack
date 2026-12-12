@@ -85,7 +85,8 @@ Default = ticked when the window opens. Everything is explained again inside the
 | **Controlled Folder Access** | off | Ransomware protection for Documents/Pictures/Desktop. Off by default because unknown-but-legitimate programs get blocked until you allow them in Windows Security. |
 | **Windows Firewall on for all profiles** | on | Firewall service automatic and running; Domain/Private/Public enabled; inbound blocked by default; notifications on. Existing rules kept. |
 | **Remove SMBv1 and PowerShell 2.0** | on | Disables the optional features `SMB1Protocol*` and `MicrosoftWindowsPowerShellV2*` (EternalBlue/WannaCry vector and AMSI-bypass engine). Restart may be needed. |
-| **Safe defaults** | on | Registry: AutoRun/AutoPlay off for all drives; show file extensions; UAC *always notify* on the secure desktop; SmartScreen for apps/files = **Block** and SmartScreen + PUA blocking in Edge; WDigest clear-text caching off; anonymous SAM enumeration restricted; `NoLMHash`; **LSA Protection (RunAsPPL)**. All previous values are backed up. |
+| **Safe defaults** | on | Registry: AutoRun/AutoPlay off for all drives; show file extensions; UAC *always notify* on the secure desktop; SmartScreen for apps/files on at **Warn** (unknown programs show a warning; *More info > Run anyway* still works) and SmartScreen + PUA blocking in Edge; WDigest clear-text caching off; anonymous SAM enumeration restricted; `NoLMHash`; **LSA Protection (RunAsPPL)**. All previous values are backed up. |
+| **Strict SmartScreen** | off | Sets SmartScreen for apps/files to **Block** ("Warn and prevent bypass"): unknown or unsigned downloaded programs are refused with only *Don't run*, no *Run anyway*. To run one you trust: right-click > *Properties* > tick *Unblock*. Off by default because it locks people out of legitimate programs. |
 | **Network hardening** | off | LLMNR off, NetBIOS over TCP/IP off on all adapters, Remote Assistance off, incoming Remote Desktop off (+ its firewall rule group). Off by default: it can break name resolution for very old LAN devices and RDP access to this PC. |
 | **Quad9 malware-blocking DNS** | off | Sets 9.9.9.9 / 149.112.112.112 (+ IPv6) on active physical adapters. Previous servers are saved for revert. Off by default because it overrides the router/ISP DNS. |
 | **Install any remaining Windows Updates** | on | Windows Update API: searches, downloads and installs pending *software* updates (Defender platform/definitions, MSRT, missed pre-EOS cumulative updates, the ESU licensing-prep package, and ESU updates if enrolled). Feature upgrades and updates needing interaction are skipped. Slow. |
@@ -175,6 +176,17 @@ Default = ticked when the window opens. Everything is explained again inside the
   (which removes those policy values), enrol, then run the hardening again.
 
 ## Changelog
+
+**1.1.2** - SmartScreen no longer locks you out of programs:
+
+* **Safe defaults** now sets SmartScreen for apps and files to **Warn** instead of **Block**. Unknown programs
+  still show the blue "Windows protected your PC" warning, but *More info > Run anyway* is available again.
+  With Block, unsigned programs that worked before (for example open-source tools) could not be started at
+  all.
+* The old behaviour is a new opt-in task, **Strict SmartScreen** (`ssblock`), off by default.
+* The *System status* tab shows which SmartScreen level is in effect.
+* **Already ran 1.1.1?** Run *Safe defaults* again with 1.1.2 to switch to Warn. Or, for a single program
+  you trust, right-click it > *Properties* > tick *Unblock*.
 
 **1.1.1** - tasks that need an account are no longer ticked by default:
 
